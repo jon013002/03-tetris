@@ -62,9 +62,13 @@ jobs:
             labels: entre 1 y 3, solo nombres exactos de .triage/labels.json.
             Usa "duplicate", "invalid" o "wontfix" solo con evidencia clara.
 
-            diagnosis: en español y en Markdown. Servirá como base para implementar
-            la solución después. No inventes: si falta información, dilo. No puedes
-            ver imágenes adjuntas. Usa estas secciones:
+            diagnosis: en español y en GitHub Flavored Markdown, porque se publica
+            tal cual como comentario en el issue. Debe renderizarse bien en GitHub:
+            saltos de línea reales (no "\n" como texto), bloques de código con ```
+            y su lenguaje, sin HTML ni sintaxis que GitHub no interprete, y sin
+            envolver todo el texto en un bloque de código. Servirá como base para
+            implementar la solución después. No inventes: si falta información,
+            dilo. No puedes ver imágenes adjuntas. Usa estas secciones:
             ### Resumen
             ### Causa probable (con referencias `archivo:línea`)
             ### Archivos y funciones afectadas
