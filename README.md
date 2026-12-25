@@ -104,6 +104,8 @@ Define la estructura visual:
 
 Aporta el aspecto visual con estética _dark / retro arcade_: fondo oscuro, tipografía monoespaciada para los marcadores y _backdrop blur_ en los overlays.
 
+**Tema claro/oscuro:** el juego arranca en modo oscuro. El interruptor de la esquina superior derecha (`role="switch"`) cambia a modo claro; la preferencia se guarda en `localStorage` (`tetris-theme`). Los colores del tema son variables CSS en `style.css` (`:root` y `:root[data-theme="light"]`).
+
 ### 3. `game.js`
 
 Contiene toda la lógica del juego. A grandes rasgos:
