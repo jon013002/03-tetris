@@ -7,6 +7,11 @@
   <script>
     try { document.documentElement.dataset.theme = localStorage.getItem('tetris-theme') === 'light' ? 'light' : 'dark'; }
     catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    // Skin antes del primer pintado, para evitar parpadeo
+    try {
+      const skin = localStorage.getItem('tetris-skin');
+      document.documentElement.dataset.skin = ['neon', 'pastel', 'pixel'].includes(skin) ? skin : 'retro';
+    } catch (e) { document.documentElement.dataset.skin = 'retro'; }
   </script>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -17,6 +22,9 @@
   <button id="sound-toggle" class="theme-toggle sound-toggle" type="button" role="switch" aria-checked="true" aria-label="Sonido">
     <span>Sonido</span><span class="track"></span>
   </button>
+  <div id="skin-selector" class="skin-selector" role="group" aria-labelledby="skin-title">
+    <span id="skin-title" class="label">SKIN</span>
+  </div>
   <div class="app">
   <h1 class="title">TETRIS</h1>
   <div class="wrapper">
