@@ -44,6 +44,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Combos**, **T-spins**, **Back-to-Back** y **Perfect Clear**, con efectos visuales y sonoros.
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Skins** (Retro, Neon, Pastel y Pixel art) que cambian el aspecto de toda la página.
 
 ---
 
@@ -90,6 +91,19 @@ Después abre `http://localhost:8000` en el navegador.
 | `M`       | Activar / silenciar el sonido     |
 
 El sonido también se controla con el interruptor **Sonido**; la preferencia se guarda en `localStorage` (`tetris-sound`).
+
+### Skins
+
+El selector **SKIN** (bajo el interruptor de sonido) cambia el aspecto sin recargar; la preferencia se guarda en `localStorage` (`tetris-skin`).
+
+| Skin      | Aspecto                                  |
+| --------- | ---------------------------------------- |
+| Retro     | Bloques cuadrados de color plano         |
+| Neon      | Fondo negro y bloques con resplandor     |
+| Pastel    | Colores suaves y esquinas redondeadas    |
+| Pixel art | Textura de píxeles sobre cada bloque     |
+
+Las skins son independientes del modo claro/oscuro, excepto Neon, que es siempre oscura y desactiva ese interruptor. Cada una se define en `SKINS` (`game.js`, paleta y función de dibujo) y en `:root[data-skin="…"]` (`style.css`, variables de la página); su id va además en la lista del script del `<head>` de `index.html`.
 
 ---
 
@@ -194,7 +208,7 @@ Algunos parámetros fáciles de tunear en `game.js`:
 | `COLS`         | Columnas del tablero                     | `10`                  |
 | `ROWS`         | Filas del tablero                        | `20`                  |
 | `BLOCK`        | Tamaño en píxeles de cada celda          | `30`                  |
-| `COLORS`       | Paleta de colores por tipo de pieza      | 8 colores             |
+| `COLORS`       | Paleta de la skin Retro (las demás, en `SKINS`) | 8 colores      |
 | `LINE_SCORES`  | Puntos por 1, 2, 3 o 4 líneas eliminadas | `[0,100,300,500,800]` |
 | `TSPIN_SCORES` | Puntos de T-spin con 0–3 líneas          | `[400,800,1200,1600]` |
 | `PERFECT_SCORES` | Bonus Perfect Clear por 1–4 líneas     | `[0,800,1200,1800,2000]` |

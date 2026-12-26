@@ -63,11 +63,17 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignorar */ }
   themeToggle.setAttribute('aria-checked', String(theme === 'light'));
+  readThemeColors();
+}
+
+// Los colores del canvas salen de las variables CSS; repinta también en pausa y game over
+function readThemeColors() {
   const styles = getComputedStyle(document.documentElement);
   gridColor = styles.getPropertyValue('--grid').trim() || gridColor;
   accentColor = styles.getPropertyValue('--accent').trim() || accentColor;
   boardBg = styles.getPropertyValue('--board-bg').trim() || boardBg;
-  if (board && current && next) { draw(); drawNext(); }
+  if (board && current) draw();
+  if (next) drawNext();
 }
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
@@ -323,15 +329,144 @@ function drawEffects() {
   ctx.globalAlpha = 1;
 }
 
+// ---- Skins ----
+const SKIN_KEY = 'tetris-skin';
+const NEON_PAD = 8; // margen del sprite para que quepa el glow
+const neonCache = new Map();
+
+// Sin roundRect (navegadores antiguos) quedan esquinas rectas, pero el juego sigue
+function fillRound(context, x, y, w, h, radius) {
+  context.beginPath();
+  if (context.roundRect) context.roundRect(x, y, w, h, radius);
+  else context.rect(x, y, w, h);
+  context.fill();
+}
+
+// Cada draw recibe la esquina (px, py) de la celda; drawBlock() gestiona globalAlpha
+const SKINS = {
+  retro: {
+    label: 'Retro',
+    colors: COLORS,
+    draw(context, px, py, color, size) {
+      context.fillStyle = color;
+      context.fillRect(px + 1, py + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(px + 1, py + 1, size - 2, 4);
+    },
+  },
+  neon: {
+    label: 'Neon',
+    ghostAlpha: 0.4, // con el 0.2 general la pieza fantasma casi no se ve
+    colors: [null, '#00f0ff', '#fff01f', '#d44cff', '#39ff14', '#ff2e4d', '#3d7bff', '#ff9a00', '#e8f4ff'],
+    draw(context, px, py, color, size) {
+      context.drawImage(neonSprite(color, size), px - NEON_PAD, py - NEON_PAD);
+    },
+  },
+  pastel: {
+    label: 'Pastel',
+    ghostAlpha: 0.4,
+    colors: [null, '#a8e6e8', '#fdeaa7', '#d9c2f0', '#bfe8c3', '#f7b9bd', '#bcd4f6', '#fcd5ae', '#cfd2dc'],
+    draw(context, px, py, color, size) {
+      context.fillStyle = color;
+      fillRound(context, px + 1, py + 1, size - 2, size - 2, size * 0.28);
+      context.fillStyle = 'rgba(255,255,255,0.4)';
+      fillRound(context, px + 5, py + 4, size - 10, size * 0.22, size * 0.11);
+    },
+  },
+  pixel: {
+    label: 'Pixel art',
+    colors: [null, '#29adff', '#ffcc27', '#a75bd6', '#00c853', '#ff3b4f', '#5c6bf2', '#ff8a1f', '#8d99a6'],
+    draw(context, px, py, color, size) {
+      const u = size / 10; // un "pixel" del arte
+      const rect = (x, y, w, h) => context.fillRect(px + x * u, py + y * u, w * u, h * u);
+      context.fillStyle = color;
+      rect(0, 0, 10, 10);
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      rect(0, 0, 9, 1);
+      rect(0, 1, 1, 8);
+      rect(2, 2, 2, 1);
+      rect(2, 3, 1, 1);
+      context.fillStyle = 'rgba(0,0,0,0.35)';
+      rect(1, 9, 9, 1);
+      rect(9, 1, 1, 8);
+      // tramado
+      context.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let y = 3; y <= 7; y++)
+        for (let x = 3; x <= 7; x++)
+          if ((x + y) % 2 === 0 && x + y >= 8) rect(x, y, 1, 1);
+    },
+  },
+};
+
+// shadowBlur es caro: cada bloque neon se pinta una vez en un canvas aparte y se reutiliza
+function neonSprite(color, size) {
+  const key = `${color}-${size}`;
+  let sprite = neonCache.get(key);
+  if (!sprite) {
+    sprite = document.createElement('canvas');
+    sprite.width = sprite.height = size + NEON_PAD * 2;
+    const g = sprite.getContext('2d');
+    const at = NEON_PAD + 3;
+    g.shadowColor = color;
+    g.shadowBlur = NEON_PAD;
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.strokeRect(at, at, size - 6, size - 6);
+    g.shadowBlur = 0;
+    g.fillStyle = color;
+    g.globalAlpha = 0.35;
+    g.fillRect(at, at, size - 6, size - 6);
+    neonCache.set(key, sprite);
+  }
+  return sprite;
+}
+
+let activeSkin = 'retro';
+try {
+  const saved = localStorage.getItem(SKIN_KEY);
+  if (Object.hasOwn(SKINS, saved)) activeSkin = saved;
+} catch (e) { /* ignorar */ }
+
+const skinSelector = document.getElementById('skin-selector');
+const skinButtons = Object.entries(SKINS).map(([id, skin]) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = skin.label;
+  button.addEventListener('click', e => {
+    applySkin(id);
+    if (e.detail) button.blur(); // clic de ratón: Espacio vuelve a ser hard drop
+  });
+  skinSelector.append(button);
+  return [id, button];
+});
+
+// Con el foco en el selector, estas teclas no deben llegar al juego
+skinSelector.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(e.code)) {
+    e.stopPropagation();
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+  }
+});
+
+function applySkin(skin) {
+  activeSkin = skin;
+  document.documentElement.dataset.skin = skin;
+  try { localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* ignorar */ }
+  for (const [id, button] of skinButtons) button.setAttribute('aria-pressed', String(id === skin));
+  // Neon fuerza fondo negro (por CSS): se bloquea el tema sin tocar la preferencia guardada
+  const neon = skin === 'neon';
+  themeToggle.disabled = neon;
+  themeToggle.title = neon ? 'No disponible con la skin Neon' : '';
+  themeToggle.setAttribute('aria-checked', String(!neon && document.documentElement.dataset.theme === 'light'));
+  readThemeColors();
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
-  context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  const skin = SKINS[activeSkin];
+  context.globalAlpha = alpha === undefined ? 1 : Math.max(alpha, skin.ghostAlpha ?? 0);
+  skin.draw(context, x * size, y * size, skin.colors[colorIndex], size);
   context.globalAlpha = 1;
 }
 
@@ -496,5 +631,6 @@ soundToggle.addEventListener('click', e => {
 soundToggle.setAttribute('aria-checked', String(!muted));
 
 applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+applySkin(activeSkin);
 
 init();
