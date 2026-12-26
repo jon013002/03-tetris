@@ -67,7 +67,23 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <form id="record-form" class="hidden">
+          <p class="record-msg">¡Entras en el top 5!</p>
+          <div class="record-row">
+            <input id="record-name" type="text" maxlength="12" placeholder="Anónimo" aria-label="Nombre del jugador" autocomplete="off" />
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+        <div id="gameover-records" class="records hidden"></div>
         <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+      <div class="overlay-box">
+        <p class="start-title">TETRIS</p>
+        <div id="start-records" class="records"></div>
+        <button id="play-btn">Jugar</button>
       </div>
     </div>
   </div>

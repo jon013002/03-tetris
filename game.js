@@ -208,6 +208,7 @@ function scoreLock(rows, tspin) {
   const perfect = cleared > 0 && board.every(row => row.every(v => v === 0));
 
   combo = cleared ? combo + 1 : 0;
+  maxCombo = Math.max(maxCombo, combo);
   if (cleared) b2b = difficult; // una pieza sin líneas no rompe la cadena B2B
 
   let points = base * level * (isB2B ? B2B_MULT : 1) * Math.max(combo, 1);
@@ -389,6 +390,179 @@ function drawNext() {
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
 }
 
+// ---- Tabla de records local ----
+const RECORDS_KEY = 'tetris-records';
+const PLAYER_KEY = 'tetris-player';
+const TOP_SIZE = 5;
+const NAME_MAX = 12;
+const DEFAULT_NAME = 'Anónimo';
+const NAME_GRACE_MS = 500; // teclas de juego aún en curso al perder
+
+const startScreen = document.getElementById('start-screen');
+const playBtn = document.getElementById('play-btn');
+const startRecordsEl = document.getElementById('start-records');
+const gameOverRecordsEl = document.getElementById('gameover-records');
+const recordForm = document.getElementById('record-form');
+const nameInput = document.getElementById('record-name');
+
+let maxCombo = 0;          // mejor combo de la partida en curso
+let pendingRecord = null;  // puntuación del top aún sin guardar
+let currentRecord = null;  // entrada ya guardada de la última partida (se resalta)
+let records = { top: [], bestCombo: 0, bestLines: 0 };
+let playerName = '';
+let nameShownAt = 0;
+let writeFailed = false;   // si no se puede escribir, manda lo que hay en memoria
+try { playerName = (localStorage.getItem(PLAYER_KEY) || '').slice(0, NAME_MAX); } catch (e) { /* ignorar */ }
+
+const toCount = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
+
+// Relee y valida lo guardado. Sin acceso a localStorage se conserva lo que haya en memoria
+function loadRecords() {
+  if (writeFailed) return;
+  let raw;
+  try { raw = localStorage.getItem(RECORDS_KEY); } catch (e) { return; }
+  let data = null;
+  try { data = JSON.parse(raw); } catch (e) { /* JSON corrupto: vacío */ }
+  const top = (Array.isArray(data?.top) ? data.top : [])
+    .filter(e => e && typeof e.name === 'string' && toCount(e.score))
+    .map(e => ({ name: e.name.slice(0, NAME_MAX), score: e.score, lines: toCount(e.lines), combo: toCount(e.combo) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, TOP_SIZE);
+  records = { top, bestCombo: toCount(data?.bestCombo), bestLines: toCount(data?.bestLines) };
+}
+
+function saveRecords() {
+  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) { writeFailed = true; }
+}
+
+function clearRecords() {
+  records = { top: [], bestCombo: 0, bestLines: 0 };
+  currentRecord = null;
+  try { localStorage.removeItem(RECORDS_KEY); } catch (e) { /* ignorar */ }
+}
+
+// Pinta tabla, mejores marcas y botón de borrado. Los nombres van siempre con textContent
+function renderRecords(container) {
+  const el = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const row = (tag, cells) => {
+    const tr = el('tr');
+    tr.append(...cells.map(c => el(tag, c)));
+    return tr;
+  };
+
+  container.replaceChildren();
+
+  if (records.top.length) {
+    const table = el('table');
+    table.append(el('caption', 'RECORDS'), row('th', ['#', 'Nombre', 'Puntos', 'Líneas', 'Combo']));
+    records.top.forEach((entry, i) => {
+      const tr = row('td', [i + 1, entry.name, entry.score.toLocaleString(), entry.lines, `x${entry.combo}`]);
+      tr.classList.toggle('current', entry === currentRecord);
+      table.append(tr);
+    });
+    container.append(table);
+  } else {
+    container.append(el('p', 'Sin records todavía'));
+  }
+  container.append(el('p', `Mejor combo: x${records.bestCombo} · Máx. líneas: ${records.bestLines}`));
+
+  // Borrado en dos pasos: el primer clic arma el botón, el segundo borra
+  const button = el('button', 'Borrar records');
+  button.type = 'button';
+  button.addEventListener('click', e => {
+    if (!button.classList.contains('armed')) {
+      button.classList.add('armed');
+      button.textContent = '¿Seguro? Pulsa otra vez';
+      button.focus();
+    } else if (e.detail < 2) { // un doble clic no cuenta como confirmación
+      clearRecords();
+      renderRecords(container);
+    }
+  });
+  // Mantener Enter pulsado no debe confirmar el borrado
+  button.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
+  button.addEventListener('blur', () => {
+    button.classList.remove('armed');
+    button.textContent = 'Borrar records';
+  });
+  container.append(button);
+}
+
+// Al terminar la partida: guarda las mejores marcas y pide nombre si entra en el top
+function showGameOverRecords() {
+  loadRecords();
+  records.bestCombo = Math.max(records.bestCombo, maxCombo);
+  records.bestLines = Math.max(records.bestLines, lines);
+  saveRecords();
+
+  const qualifies = score > 0 &&
+    (records.top.length < TOP_SIZE || score > records.top[TOP_SIZE - 1].score);
+  pendingRecord = qualifies ? { score, lines, combo: maxCombo } : null;
+  currentRecord = null;
+  renderRecords(gameOverRecordsEl);
+  gameOverRecordsEl.classList.remove('hidden');
+  recordForm.classList.toggle('hidden', !qualifies);
+  if (qualifies) {
+    nameInput.value = playerName;
+    nameShownAt = performance.now();
+    nameInput.focus();
+    nameInput.select();
+  }
+}
+
+// Guarda la puntuación pendiente, una sola vez por partida
+function commitRecord() {
+  if (!pendingRecord) return;
+  const typed = nameInput.value.trim().slice(0, NAME_MAX);
+  if (typed) {
+    playerName = typed;
+    try { localStorage.setItem(PLAYER_KEY, typed); } catch (e) { /* ignorar */ }
+  }
+  const entry = { name: typed || DEFAULT_NAME, ...pendingRecord };
+  pendingRecord = null;
+
+  loadRecords();
+  const at = records.top.findIndex(e => e.score < entry.score); // en empate manda la antigua
+  records.top.splice(at < 0 ? records.top.length : at, 0, entry);
+  records.top.length = Math.min(records.top.length, TOP_SIZE);
+  // Se repite aquí por si se borraron los records antes de guardar
+  records.bestCombo = Math.max(records.bestCombo, entry.combo);
+  records.bestLines = Math.max(records.bestLines, entry.lines);
+  currentRecord = entry;
+  saveRecords();
+
+  nameInput.blur();
+  recordForm.classList.add('hidden');
+  renderRecords(gameOverRecordsEl);
+}
+
+recordForm.addEventListener('submit', e => {
+  e.preventDefault();
+  commitRecord();
+});
+
+// Las teclas de juego que sigan llegando al perder no deben pisar el nombre propuesto
+nameInput.addEventListener('keydown', e => {
+  const tooSoon = e.code !== 'Tab' && performance.now() - nameShownAt < NAME_GRACE_MS;
+  const leadingSpace = e.code === 'Space' && nameInput.selectionStart === 0;
+  if (tooSoon || leadingSpace) e.preventDefault();
+});
+
+// Recargar o cerrar con el nombre sin guardar no pierde la puntuación
+window.addEventListener('pagehide', commitRecord);
+
+playBtn.addEventListener('click', () => {
+  playBtn.blur(); // que Espacio no vuelva a pulsar el botón oculto
+  unlockAudio();
+  startScreen.classList.add('hidden');
+  init();
+});
+// ---- Fin tabla de records ----
+
 function endGame() {
   gameOver = true;
   cancelAnimationFrame(animId);
@@ -396,10 +570,11 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  showGameOverRecords();
 }
 
 function togglePause() {
-  if (gameOver) return;
+  if (!board || gameOver) return; // sin partida iniciada no hay pausa
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
@@ -433,6 +608,11 @@ function loop(ts) {
 }
 
 function init() {
+  commitRecord(); // reiniciar sin guardar también registra la puntuación
+  recordForm.classList.add('hidden');
+  gameOverRecordsEl.classList.add('hidden');
+  restartBtn.blur();
+  maxCombo = 0;
   board = createBoard();
   score = 0;
   lines = 0;
@@ -455,11 +635,12 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (e.target === nameInput) return; // escribir el nombre no controla el juego
   if (e.code === 'Space' && (e.target === themeToggle || e.target === soundToggle)) return; // el botón maneja Espacio
   unlockAudio();
   if (e.code === 'KeyM') { if (!e.repeat) setMuted(!muted); return; }
   if (e.code === 'KeyP') { togglePause(); return; }
-  if (paused || gameOver) return;
+  if (!board || paused || gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) { current.x--; lastMoveRotate = false; }
@@ -468,6 +649,7 @@ document.addEventListener('keydown', e => {
       if (!collide(current.shape, current.x + 1, current.y)) { current.x++; lastMoveRotate = false; }
       break;
     case 'ArrowDown':
+      e.preventDefault(); // si acaba la partida, que no mueva el cursor del nombre
       softDrop();
       break;
     case 'ArrowUp':
@@ -497,4 +679,6 @@ soundToggle.setAttribute('aria-checked', String(!muted));
 
 applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
-init();
+// La partida no arranca hasta pulsar Jugar
+loadRecords();
+renderRecords(startRecordsEl);
