@@ -18,6 +18,7 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
   - [Puntuación](#puntuación)
+  - [Records](#records)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -44,6 +45,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Combos**, **T-spins**, **Back-to-Back** y **Perfect Clear**, con efectos visuales y sonoros.
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Tabla de records local** (top 5 con nombre, mejor combo y máximo de líneas) en la pantalla de inicio y en el Game Over.
 
 ---
 
@@ -107,6 +109,18 @@ El sonido también se controla con el interruptor **Sonido**; la preferencia se 
 
 ---
 
+## Records
+
+La partida empieza al pulsar **Jugar** en la pantalla de inicio.
+
+- Si la puntuación entra en el **top 5**, al Game Over se pide un nombre (máx. 12 caracteres); `Enter` o **Guardar** lo registran. Al reiniciar sin guardar se registra con el nombre escrito o `Anónimo`.
+- En caso de empate, la puntuación más antigua queda por delante.
+- El mejor combo y el máximo de líneas se guardan aunque no se entre en el top.
+- **Borrar records** pide una segunda pulsación para confirmar.
+- Se guardan en `localStorage` (`tetris-records`; el último nombre usado en `tetris-player`).
+
+---
+
 ## Cómo funciona
 
 El juego se compone de tres archivos que cooperan:
@@ -117,7 +131,7 @@ Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, `COMBO` (e insignia `B2B`), vista de la siguiente pieza y la lista de controles.
-- Un overlay para los estados **PAUSA** y **GAME OVER**.
+- Un overlay para los estados **PAUSA** y **GAME OVER** (con la tabla de records) y una pantalla de inicio (`#start-screen`).
 
 ### 2. `style.css`
 
@@ -142,6 +156,8 @@ Contiene toda la lógica del juego. A grandes rasgos:
 ### Flujo del juego
 
 ```
+botón Jugar
+  ↓
 init()
   ├─ createBoard()                  → matriz vacía
   ├─ next = randomPiece()

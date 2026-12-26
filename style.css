@@ -223,7 +223,8 @@ kbd {
   color: var(--accent);
 }
 
-#restart-btn {
+#restart-btn,
+#play-btn {
   margin-top: 8px;
   background: var(--accent);
   color: var(--on-accent);
@@ -237,8 +238,135 @@ kbd {
   transition: background 0.15s;
 }
 
-#restart-btn:hover {
+#restart-btn:hover,
+#play-btn:hover {
   background: var(--accent-hover);
+}
+
+/* ---- Tabla de records ---- */
+.start-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+
+.records {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--board-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.records.hidden,
+#record-form.hidden {
+  display: none;
+}
+
+.records table {
+  border-collapse: collapse;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  white-space: pre;
+}
+
+.records caption {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+.records th,
+.records td {
+  padding: 2px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+
+.records th {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.records th:nth-child(2),
+.records td:nth-child(2) {
+  text-align: left;
+}
+
+.records tr.current td {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.records p {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.records button {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.records button:hover,
+.records button.armed {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+#record-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.record-msg {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 6px;
+  padding: 4px 12px;
+}
+
+.record-row {
+  display: flex;
+  gap: 6px;
+}
+
+#record-name {
+  width: 150px;
+  background: var(--board-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+  user-select: text;
+}
+
+.record-row button {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 /* ---- Toggle de tema ---- */
