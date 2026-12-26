@@ -17,6 +17,7 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
+  - [Puntuación](#puntuación)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -40,6 +41,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Pieza fantasma** (_ghost piece_): muestra dónde aterrizará la pieza actual.
 - **Vista previa** de la siguiente pieza.
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
+- **Combos**, **T-spins**, **Back-to-Back** y **Perfect Clear**, con efectos visuales y sonoros.
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
 
@@ -85,6 +87,23 @@ Después abre `http://localhost:8000` en el navegador.
 | `↓`       | Soft drop (bajar más rápido)      |
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P`       | Pausar / reanudar                 |
+| `M`       | Activar / silenciar el sonido     |
+
+El sonido también se controla con el interruptor **Sonido**; la preferencia se guarda en `localStorage` (`tetris-sound`).
+
+---
+
+## Puntuación
+
+`puntos = base × nivel × B2B × combo` (+ Perfect Clear × nivel)
+
+| Concepto      | Regla |
+| ------------- | ----- |
+| Base          | 100 / 300 / 500 / 800 por 1–4 líneas |
+| Combo         | Piezas consecutivas que limpian líneas: x1, x2, x3… sin tope. Una pieza sin líneas lo reinicia |
+| T-spin        | Pieza T cuyo último movimiento es una rotación, con 3 de sus 4 esquinas ocupadas. Base 400 / 800 / 1200 / 1600 por 0–3 líneas |
+| Back-to-Back  | x1.5 al encadenar Tetris o T-spins con líneas. Una limpieza normal rompe la cadena |
+| Perfect Clear | Dejar el tablero vacío: +800 / 1200 / 1800 / 2000 por 1–4 líneas |
 
 ---
 
@@ -97,7 +116,7 @@ El juego se compone de tres archivos que cooperan:
 Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
-- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
+- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, `COMBO` (e insignia `B2B`), vista de la siguiente pieza y la lista de controles.
 - Un overlay para los estados **PAUSA** y **GAME OVER**.
 
 ### 2. `style.css`
@@ -116,7 +135,7 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Wall kicks** (`tryRotate`): si la rotación choca, intenta desplazar la pieza ±1 y ±2 columnas antes de descartar el giro.
 - **Game loop** (`loop`): basado en `requestAnimationFrame`, acumula el tiempo transcurrido y baja la pieza una fila cuando se supera `dropInterval`.
 - **Limpieza de líneas** (`clearLines`): recorre el tablero de abajo hacia arriba; cada fila completa se elimina y se inserta una vacía en la cima.
-- **Puntuación**: usa la tabla clásica `[0, 100, 300, 500, 800]` multiplicada por el nivel actual; el hard drop suma 2 puntos por celda recorrida y el soft drop 1 punto por fila.
+- **Puntuación** (`scoreLock`): ver [Puntuación](#puntuación); el hard drop suma 2 puntos por celda recorrida y el soft drop 1 punto por fila.
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
 
@@ -177,6 +196,9 @@ Algunos parámetros fáciles de tunear en `game.js`:
 | `BLOCK`        | Tamaño en píxeles de cada celda          | `30`                  |
 | `COLORS`       | Paleta de colores por tipo de pieza      | 8 colores             |
 | `LINE_SCORES`  | Puntos por 1, 2, 3 o 4 líneas eliminadas | `[0,100,300,500,800]` |
+| `TSPIN_SCORES` | Puntos de T-spin con 0–3 líneas          | `[400,800,1200,1600]` |
+| `PERFECT_SCORES` | Bonus Perfect Clear por 1–4 líneas     | `[0,800,1200,1800,2000]` |
+| `B2B_MULT`     | Multiplicador Back-to-Back               | `1.5`                 |
 | `dropInterval` | Velocidad inicial de caída en ms         | `1000`                |
 
 > Si cambias `COLS`, `ROWS` o `BLOCK`, recuerda ajustar también `width` y `height` del `<canvas id="board">` en `index.html` para que coincida (`COLS × BLOCK` × `ROWS × BLOCK`).

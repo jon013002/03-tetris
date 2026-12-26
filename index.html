@@ -14,6 +14,9 @@
   <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Modo claro">
     <span id="theme-label">Modo claro</span><span class="track"></span>
   </button>
+  <button id="sound-toggle" class="theme-toggle sound-toggle" type="button" role="switch" aria-checked="true" aria-label="Sonido">
+    <span>Sonido</span><span class="track"></span>
+  </button>
   <div class="app">
   <h1 class="title">TETRIS</h1>
   <div class="wrapper">
@@ -33,6 +36,13 @@
           <span class="label">LEVEL</span>
           <span class="value" id="level">1</span>
         </div>
+        <div class="panel-section">
+          <span class="label">COMBO</span>
+          <div class="combo-row">
+            <span class="value" id="combo">x0</span>
+            <span id="b2b" class="badge hidden">B2B</span>
+          </div>
+        </div>
 
         <div class="panel-section">
           <span class="label">NEXT</span>
@@ -47,6 +57,7 @@
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
             <li><kbd>P</kbd> pausa</li>
+            <li><kbd>M</kbd> sonido</li>
           </ul>
         </div>
       </aside>
